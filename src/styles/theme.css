@@ -21,6 +21,13 @@
   --find-current-ring: #e08e0b;
   --mark-bg: #fff3a3;
   --table-header-bg: #f3f4f6;
+  /* status lozenges (bg / text) — same values are written into the .md file */
+  --status-grey-bg: #dfe1e6; --status-grey-fg: #42526e;
+  --status-blue-bg: #deebff; --status-blue-fg: #0747a6;
+  --status-green-bg: #e3fcef; --status-green-fg: #006644;
+  --status-yellow-bg: #fff0b3; --status-yellow-fg: #974f0c;
+  --status-red-bg: #ffebe6; --status-red-fg: #bf2600;
+  --status-purple-bg: #eae6ff; --status-purple-fg: #403294;
   --cell-selected: rgba(59, 111, 216, 0.15);
 
   /* Code syntax (light, GitHub-like) */

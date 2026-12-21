@@ -54,8 +54,10 @@ interface VaultState {
   workspace: Workspace;
   /** Highlights panel under the editor expanded. */
   highlightsOpen: boolean;
+  /** Editor shortcut hints (top-right "i") expanded. */
+  hintsOpen: boolean;
   /** Right-click menu in the editor (viewport coords). */
-  editorMenu: { x: number; y: number } | null;
+  editorMenu: EditorMenuAt | null;
   /** Bumped to open the left panel's file-name filter (Ctrl+F there). */
   fileFilterTick: number;
   /** Where a width-capped text column sits in the pane. */
@@ -110,7 +112,8 @@ interface VaultState {
   /** Create any missing workspace folders at the vault root. */
   ensureWorkspaces(): Promise<void>;
   toggleHighlights(): void;
-  setEditorMenu(m: { x: number; y: number } | null): void;
+  toggleHints(): void;
+  setEditorMenu(m: EditorMenuAt | null): void;
   openFileFilter(): void;
   setTextAlign(a: "center" | "left" | "right"): void;
   setMarginMode(m: "preset" | "custom"): void;
@@ -137,6 +140,10 @@ interface VaultState {
   newFolder(dir?: VaultPath): Promise<void>;
   rename(path: VaultPath, name: string): Promise<VaultPath | null>;
   move(paths: VaultPath[], dir: VaultPath): Promise<void>;
+  /** Moves of the last move() as [from, to]; null once undone. */
+  lastMove: [VaultPath, VaultPath][] | null;
+  /** Move the last moved items back where they came from. */
+  undoMove(): Promise<void>;
   trash(paths: VaultPath[]): Promise<void>;
   requestRename(path?: VaultPath | null): void;
   clearPendingEdit(): void;
@@ -151,6 +158,8 @@ const remapKeys = <T,>(o: Record<string, T>, from: VaultPath, to: VaultPath) =>
 const omitKeys = <T,>(o: Record<string, T>, drop: (k: string) => boolean) =>
   Object.fromEntries(Object.entries(o).filter(([k]) => !drop(k))) as Record<string, T>;
 export const NOTEPAD_DIR = ".notepad";
+/** Web clips from the browser extension: Saved/<Site>/<note>.md (written by the clipper host in clip.rs). */
+export const SAVED_DIR = "Saved";
 
 /** Manual sibling order: folder path ("" = vault root) -> child names (files with .md). */
 export type TreeOrder = Record<string, string[]>;
@@ -167,6 +176,9 @@ const baseName = (p: VaultPath) => p.slice(p.lastIndexOf("/") + 1);
 export const DEFAULT_MARGINS = { left: 40, right: 40 };
 
 /** Top-level folders shown one at a time in the Files section. */
+/** Editor right-click: viewport coords; `statusPos` when a status lozenge was clicked. */
+export type EditorMenuAt = { x: number; y: number; statusPos?: number };
+
 export const WORKSPACES = ["General", "Learning", "Job"] as const;
 export type Workspace = (typeof WORKSPACES)[number];
 /** The workspace's folder node (matched case-insensitively), if it exists. */
@@ -229,6 +241,7 @@ function currentSession(): SessionData {
     fontStyle: s.fontStyle,
     workspace: s.workspace,
     highlightsOpen: s.highlightsOpen,
+    hintsOpen: s.hintsOpen,
     textAlign: s.textAlign,
     marginMode: s.marginMode,
     customMargins: s.customMargins,
@@ -372,7 +385,9 @@ export const useVault = create<VaultState>((set, get) => {
     fontStyle: "default",
     workspace: "General",
     highlightsOpen: false,
+    hintsOpen: false,
     editorMenu: null,
+    lastMove: null,
     fileFilterTick: 0,
     textAlign: "center",
     marginMode: "custom",
@@ -409,6 +424,7 @@ export const useVault = create<VaultState>((set, get) => {
             : { marginMode: sess.marginMode === "custom" ? ("custom" as const) : ("preset" as const), customMargins: sess.customMargins ?? DEFAULT_MARGINS }),
           fontStyle: sess.fontStyle === "notepad" || sess.fontStyle === "obsidian" ? sess.fontStyle : "default",
           highlightsOpen: !!sess.highlightsOpen,
+          hintsOpen: !!sess.hintsOpen,
           lineHeight: typeof sess.lineHeight === "number" && sess.lineHeight >= 1 && sess.lineHeight <= 3 ? sess.lineHeight : 1.4,
           sectionsClosed: sess.sectionsClosed ?? [],
           workspace: WORKSPACES.find((w) => w === sess.workspace) ?? "General",
@@ -668,6 +684,10 @@ export const useVault = create<VaultState>((set, get) => {
       set((s) => ({ highlightsOpen: !s.highlightsOpen }));
     },
 
+    toggleHints() {
+      set((s) => ({ hintsOpen: !s.hintsOpen }));
+    },
+
     setEditorMenu(m) {
       set({ editorMenu: m });
     },
@@ -822,8 +842,30 @@ export const useVault = create<VaultState>((set, get) => {
           get().notify(msg(e));
         }
       }
+      if (moved.length) set({ lastMove: moved });
       await get().refreshTree();
       checkLinks(moved);
+    },
+
+    async undoMove() {
+      const last = get().lastMove;
+      if (!last) return;
+      set({ lastMove: null });
+      await flushNow();
+      const back: [VaultPath, VaultPath][] = [];
+      for (const [from, to] of [...last].reverse()) {
+        try {
+          const now = await storage.move(to, parentOf(from));
+          if (now !== to) {
+            applyRemap(to, now);
+            back.push([to, now]);
+          }
+        } catch (e) {
+          get().notify(msg(e));
+        }
+      }
+      await get().refreshTree();
+      checkLinks(back);
     },
 
     async trash(paths) {

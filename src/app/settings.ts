@@ -25,6 +25,7 @@ export interface SessionData {
   lineHeight?: number;
   fontStyle?: "default" | "notepad" | "obsidian";
   highlightsOpen?: boolean;
+  hintsOpen?: boolean;
   textAlign?: "center" | "left" | "right";
   marginMode?: "preset" | "custom";
   customMargins?: { left: number; right: number };

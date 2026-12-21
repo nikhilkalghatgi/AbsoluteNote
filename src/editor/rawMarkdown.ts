@@ -5,6 +5,7 @@
  * nodes now (Phases 4/5), wiki-links too (Phase 8). Note embeds ![[Note]] stay raw.
  */
 import { Node } from "@tiptap/core";
+import { STATUS_SPAN } from "./status.ts";
 
 // ---------- block level ----------
 
@@ -49,6 +50,8 @@ export function matchRawBlock(src: string): string | null {
 
   // Obsidian callout: the whole > block.
   if (CALLOUT.test(line)) return takeLines(src, (l) => /^\s{0,3}>/.test(l));
+  // Table size comment right above a table belongs to the table (table.ts).
+  if (/^<!-- table-size\b/.test(line) && /^\s{0,3}\|/.test(firstLine(firstLine(src).rest).line)) return null;
   // Block HTML / comments: up to the next blank line.
   if (HTML_BLOCK.test(line)) return takeLines(src, nonBlank);
   // Math block $$ ... $$
@@ -129,7 +132,7 @@ const COLOR_SPAN_START = /^<span\s+style\s*=\s*"\s*color\s*:/i;
 
 export function matchRawInline(src: string): string | null {
   // Handled by real nodes (image.ts, colorSpan.ts).
-  if (IMAGE_EMBED.test(src) || COLOR_SPAN_START.test(src)) return null;
+  if (IMAGE_EMBED.test(src) || COLOR_SPAN_START.test(src) || STATUS_SPAN.test(src)) return null;
   for (const re of INLINE_PATTERNS) {
     const m = re.exec(src);
     if (m) return m[0];

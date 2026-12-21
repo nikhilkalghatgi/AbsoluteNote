@@ -8,7 +8,7 @@ import { buildNoteIndex, linkTextFor, resolveWikiTarget, type NoteIndex } from "
 
 type Item = { kind: "note"; path: string; name: string; dir: string } | { kind: "new"; text: string };
 
-/** Wires wiki-link behaviour (resolve / Ctrl+click open / [[ autocomplete) and the rename prompt. */
+/** Wires wiki-link behaviour (resolve / click to open / [[ autocomplete) and the rename prompt. */
 export function WikiLinks() {
   const tree = useVault((s) => s.tree);
   const notes = useMemo(() => flattenNotes(tree), [tree]);

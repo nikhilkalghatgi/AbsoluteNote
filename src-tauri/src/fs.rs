@@ -13,7 +13,8 @@ pub const ASSETS_DIR: &str = "assets";
 const IMAGE_EXTS: [&str; 8] = ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif"];
 
 fn is_image(name: &str) -> bool {
-    name.rsplit_once('.').is_some_and(|(_, e)| IMAGE_EXTS.contains(&e.to_ascii_lowercase().as_str()))
+    name.rsplit_once('.')
+        .is_some_and(|(_, e)| IMAGE_EXTS.contains(&e.to_ascii_lowercase().as_str()))
 }
 
 #[derive(Serialize)]
@@ -47,12 +48,21 @@ pub fn resolve(root: &Path, rel: &str) -> Res<PathBuf> {
 /// Absolute path under the vault root → vault-relative "/" path.
 pub fn rel_path(root: &Path, abs: &Path) -> Option<String> {
     let rel = abs.strip_prefix(root).ok()?;
-    Some(rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"))
+    Some(
+        rel.components()
+            .map(|c| c.as_os_str().to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/"),
+    )
 }
 
 fn rel_join(dir: &str, name: &str) -> String {
     let dir = dir.trim_matches('/');
-    if dir.is_empty() { name.to_string() } else { format!("{dir}/{name}") }
+    if dir.is_empty() {
+        name.to_string()
+    } else {
+        format!("{dir}/{name}")
+    }
 }
 
 fn rel_parent(rel: &str) -> &str {
@@ -69,7 +79,9 @@ fn validate_name(name: &str) -> Res<()> {
         || name.trim() != name
         || name.starts_with('.')
         || name.ends_with('.')
-        || name.chars().any(|c| c.is_control() || r#"<>:"/\|?*"#.contains(c));
+        || name
+            .chars()
+            .any(|c| c.is_control() || r#"<>:"/\|?*"#.contains(c));
     let stem = name.split('.').next().unwrap_or("").to_ascii_uppercase();
     let reserved = matches!(stem.as_str(), "CON" | "PRN" | "AUX" | "NUL")
         || ((stem.starts_with("COM") || stem.starts_with("LPT"))
@@ -82,11 +94,15 @@ fn validate_name(name: &str) -> Res<()> {
 }
 
 fn with_md(name: &str) -> String {
-    if name.to_ascii_lowercase().ends_with(".md") { name.to_string() } else { format!("{name}.md") }
+    if name.to_ascii_lowercase().ends_with(".md") {
+        name.to_string()
+    } else {
+        format!("{name}.md")
+    }
 }
 
 /// `stem.ext`, `stem 1.ext`, `stem 2.ext`, ... — first one that doesn't exist in `dir`.
-fn unique_name(dir: &Path, name: &str, is_file: bool) -> String {
+pub(crate) fn unique_name(dir: &Path, name: &str, is_file: bool) -> String {
     let (stem, ext) = match (is_file, name.rfind('.')) {
         (true, Some(i)) if i > 0 => (&name[..i], &name[i..]),
         _ => (name, ""),
@@ -95,7 +111,11 @@ fn unique_name(dir: &Path, name: &str, is_file: bool) -> String {
     let mut n = 1;
     while dir.join(&candidate).exists() {
         // "Untitled1.md" (no space) for new notes; "New folder 1" style otherwise
-        let sep = if stem.eq_ignore_ascii_case("Untitled") { "" } else { " " };
+        let sep = if stem.eq_ignore_ascii_case("Untitled") {
+            ""
+        } else {
+            " "
+        };
         candidate = format!("{stem}{sep}{n}{ext}");
         n += 1;
     }
@@ -103,7 +123,9 @@ fn unique_name(dir: &Path, name: &str, is_file: bool) -> String {
 }
 
 fn build_tree(dir: &Path, rel: &str) -> Vec<TreeNode> {
-    let Ok(rd) = fs::read_dir(dir) else { return Vec::new() };
+    let Ok(rd) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
     let mut nodes = Vec::new();
     for entry in rd.flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
@@ -114,9 +136,19 @@ fn build_tree(dir: &Path, rel: &str) -> Vec<TreeNode> {
         let path = rel_join(rel, &name);
         if ft.is_dir() {
             let children = build_tree(&entry.path(), &path);
-            nodes.push(TreeNode { name, path, kind: "dir", children: Some(children) });
+            nodes.push(TreeNode {
+                name,
+                path,
+                kind: "dir",
+                children: Some(children),
+            });
         } else if ft.is_file() && name.to_ascii_lowercase().ends_with(".md") {
-            nodes.push(TreeNode { name, path, kind: "file", children: None });
+            nodes.push(TreeNode {
+                name,
+                path,
+                kind: "file",
+                children: None,
+            });
         }
     }
     nodes.sort_by(|a, b| {
@@ -130,7 +162,10 @@ fn build_tree(dir: &Path, rel: &str) -> Vec<TreeNode> {
 /// Write to a temp file in the same folder, fsync, then rename over the target.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> Res<()> {
     let dir = path.parent().ok_or("Path has no parent")?;
-    let name = path.file_name().ok_or("Path has no file name")?.to_string_lossy();
+    let name = path
+        .file_name()
+        .ok_or("Path has no file name")?
+        .to_string_lossy();
     let tmp = dir.join(format!(".{name}.{}.tmp", std::process::id()));
     let write = || -> std::io::Result<()> {
         let mut f = fs::File::create(&tmp)?;
@@ -155,7 +190,11 @@ pub fn op_create_note(root: &Path, dir: &str, name: &str) -> Res<String> {
         return Err(format!("Folder not found: {dir}"));
     }
     let final_name = unique_name(&abs_dir, &name, true);
-    fs::OpenOptions::new().write(true).create_new(true).open(abs_dir.join(&final_name)).map_err(err)?;
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(abs_dir.join(&final_name))
+        .map_err(err)?;
     Ok(rel_join(dir, &final_name))
 }
 
@@ -175,7 +214,11 @@ pub fn op_rename(root: &Path, path: &str, new_name: &str) -> Res<String> {
     if path.trim_matches('/').is_empty() || !src.exists() {
         return Err(format!("Not found: {path}"));
     }
-    let new_name = if src.is_file() { with_md(new_name) } else { new_name.to_string() };
+    let new_name = if src.is_file() {
+        with_md(new_name)
+    } else {
+        new_name.to_string()
+    };
     validate_name(&new_name)?;
     let parent = rel_parent(path);
     let dest_rel = rel_join(parent, &new_name);
@@ -210,7 +253,14 @@ pub fn op_move(root: &Path, path: &str, new_dir: &str) -> Res<String> {
     let dest_rel = rel_join(new_dir, name);
     let dest = abs_dir.join(name);
     if dest.exists() {
-        return Err(format!("\"{name}\" already exists in {}", if new_dir.is_empty() { "vault root" } else { new_dir }));
+        return Err(format!(
+            "\"{name}\" already exists in {}",
+            if new_dir.is_empty() {
+                "vault root"
+            } else {
+                new_dir
+            }
+        ));
     }
     fs::rename(&src, &dest).map_err(err)?;
     Ok(dest_rel)
@@ -254,7 +304,10 @@ pub async fn write_note(state: State<'_, SettingsState>, path: String, content: 
 /// Save image bytes (raw IPC body) as assets/<name>; returns the vault-relative path.
 /// Header x-name carries the file name (built by the frontend, ASCII).
 #[tauri::command]
-pub async fn save_asset(state: State<'_, SettingsState>, request: tauri::ipc::Request<'_>) -> Res<String> {
+pub async fn save_asset(
+    state: State<'_, SettingsState>,
+    request: tauri::ipc::Request<'_>,
+) -> Res<String> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
         return Err("Expected raw bytes".into());
     };
@@ -291,26 +344,45 @@ pub async fn list_assets(state: State<'_, SettingsState>) -> Res<AssetList> {
         .filter(|e| e.file_type().is_file() && is_image(&e.file_name().to_string_lossy()))
         .filter_map(|e| rel_path(&root, e.path()))
         .collect();
-    Ok(AssetList { root: root.to_string_lossy().into_owned(), files })
+    Ok(AssetList {
+        root: root.to_string_lossy().into_owned(),
+        files,
+    })
 }
 
 #[tauri::command]
-pub async fn create_note(state: State<'_, SettingsState>, dir: String, name: String) -> Res<String> {
+pub async fn create_note(
+    state: State<'_, SettingsState>,
+    dir: String,
+    name: String,
+) -> Res<String> {
     op_create_note(&state.vault_root()?, &dir, &name)
 }
 
 #[tauri::command]
-pub async fn create_folder(state: State<'_, SettingsState>, dir: String, name: String) -> Res<String> {
+pub async fn create_folder(
+    state: State<'_, SettingsState>,
+    dir: String,
+    name: String,
+) -> Res<String> {
     op_create_folder(&state.vault_root()?, &dir, &name)
 }
 
 #[tauri::command]
-pub async fn rename_path(state: State<'_, SettingsState>, path: String, new_name: String) -> Res<String> {
+pub async fn rename_path(
+    state: State<'_, SettingsState>,
+    path: String,
+    new_name: String,
+) -> Res<String> {
     op_rename(&state.vault_root()?, &path, &new_name)
 }
 
 #[tauri::command]
-pub async fn move_path(state: State<'_, SettingsState>, path: String, new_dir: String) -> Res<String> {
+pub async fn move_path(
+    state: State<'_, SettingsState>,
+    path: String,
+    new_dir: String,
+) -> Res<String> {
     op_move(&state.vault_root()?, &path, &new_dir)
 }
 
@@ -357,7 +429,9 @@ pub async fn write_order(state: State<'_, SettingsState>, content: String) -> Re
 #[tauri::command]
 pub async fn list_notepad(state: State<'_, SettingsState>) -> Res<Vec<String>> {
     let root = state.vault_root()?;
-    let Ok(rd) = fs::read_dir(root.join(NOTEPAD_DIR)) else { return Ok(Vec::new()) };
+    let Ok(rd) = fs::read_dir(root.join(NOTEPAD_DIR)) else {
+        return Ok(Vec::new());
+    };
     let mut out: Vec<String> = rd
         .flatten()
         .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
@@ -375,13 +449,22 @@ const IMPORT_EXTS: [&str; 3] = ["md", "markdown", "txt"];
 
 /// Copy an external text file into the vault as a note (".txt" becomes ".md"). Returns the new path.
 pub fn op_import(root: &Path, src: &Path, dir: &str) -> Res<String> {
-    let ext = src.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let ext = src
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
     if !IMPORT_EXTS.contains(&ext.as_str()) {
         return Err(format!("Unsupported file type: {}", src.display()));
     }
-    let stem = src.file_stem().and_then(|s| s.to_str()).ok_or("Bad file name")?;
+    let stem = src
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .ok_or("Bad file name")?;
     let bytes = fs::read(src).map_err(|e| format!("{}: {e}", src.display()))?;
-    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF][..]).unwrap_or(&bytes);
+    let bytes = bytes
+        .strip_prefix(&[0xEF, 0xBB, 0xBF][..])
+        .unwrap_or(&bytes);
     let text = String::from_utf8_lossy(bytes).into_owned();
     let rel = op_create_note(root, dir, stem)?;
     write_atomic(&resolve(root, &rel)?, text.as_bytes())?;
@@ -391,16 +474,27 @@ pub fn op_import(root: &Path, src: &Path, dir: &str) -> Res<String> {
 /// Import files picked in the dialog into vault folder `dir`. Returns the created note paths
 /// (files that can't be imported are skipped).
 #[tauri::command]
-pub async fn import_files(state: State<'_, SettingsState>, paths: Vec<String>, dir: String) -> Res<Vec<String>> {
+pub async fn import_files(
+    state: State<'_, SettingsState>,
+    paths: Vec<String>,
+    dir: String,
+) -> Res<Vec<String>> {
     let root = state.vault_root()?;
-    Ok(paths.iter().filter_map(|p| op_import(&root, Path::new(p), &dir).ok()).collect())
+    Ok(paths
+        .iter()
+        .filter_map(|p| op_import(&root, Path::new(p), &dir).ok())
+        .collect())
 }
 
 /// Write an exported note (chosen with the save dialog) outside the vault.
 #[tauri::command]
 pub async fn export_write(dest: String, content: String) -> Res<()> {
     let p = Path::new(&dest);
-    let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let ext = p
+        .extension()
+        .and_then(|e| e.to_str())
+        .unwrap_or("")
+        .to_ascii_lowercase();
     if !["md", "txt", "html"].contains(&ext.as_str()) {
         return Err(format!("Unsupported export type: {dest}"));
     }
@@ -449,7 +543,10 @@ mod tests {
         assert!(op_rename(&v, "Untitled1.md", "Plan").is_err());
         assert_eq!(op_rename(&v, "Plan.md", "plan").unwrap(), "plan.md");
 
-        assert_eq!(op_move(&v, "plan.md", "Work/Sub").unwrap(), "Work/Sub/plan.md");
+        assert_eq!(
+            op_move(&v, "plan.md", "Work/Sub").unwrap(),
+            "Work/Sub/plan.md"
+        );
         assert!(op_move(&v, "Work", "Work/Sub").is_err());
         assert_eq!(op_move(&v, "Work/Sub", "").unwrap(), "Sub");
 
@@ -461,7 +558,9 @@ mod tests {
 
         fs::create_dir_all(v.join(ASSETS_DIR)).unwrap();
         let tree = build_tree(&v, "");
-        assert!(tree.iter().all(|n| !n.name.starts_with('.') && n.name != ASSETS_DIR));
+        assert!(tree
+            .iter()
+            .all(|n| !n.name.starts_with('.') && n.name != ASSETS_DIR));
         assert!(is_image("a.PNG") && !is_image("a.md") && !is_image("png"));
         fs::remove_dir_all(&v).unwrap();
     }
@@ -476,7 +575,10 @@ mod tests {
         let a = op_import(&v, &ext.join("plain.txt"), "Work").unwrap();
         assert_eq!(a, "Work/plain.md");
         assert_eq!(fs::read_to_string(v.join(&a)).unwrap(), "hello\r\nworld");
-        assert_eq!(op_import(&v, &ext.join("plain.txt"), "Work").unwrap(), "Work/plain 1.md");
+        assert_eq!(
+            op_import(&v, &ext.join("plain.txt"), "Work").unwrap(),
+            "Work/plain 1.md"
+        );
         assert!(op_import(&v, &ext.join("doc.pdf"), "").is_err());
         fs::remove_dir_all(&v).unwrap();
         fs::remove_dir_all(&ext).unwrap();

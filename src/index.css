@@ -52,6 +52,13 @@ body {
 .note-prose ul, .note-prose ol { padding-left: 1.6em; }
 .note-prose ul { list-style: disc; }
 .note-prose ol { list-style: decimal; }
+/* nested levels get a different marker: ● ○ ■ / 1. a. i. */
+.note-prose ul ul { list-style: circle; }
+.note-prose ul ul ul { list-style: square; }
+.note-prose ul ul ul ul { list-style: disc; }
+.note-prose ol ol { list-style: lower-alpha; }
+.note-prose ol ol ol { list-style: lower-roman; }
+.note-prose ol ol ol ol { list-style: decimal; }
 .note-prose li > p { margin: 0; }
 .note-prose li + li { margin-top: 0.2em; }
 .note-prose blockquote { border-left: 3px solid var(--border); padding-left: 1em; color: var(--text-muted); }
@@ -107,18 +114,51 @@ body {
 }
 
 /* Phase 5: tables, images */
-.note-prose table { border-collapse: collapse; margin: 0.8em 0; table-layout: auto; }
-.note-prose th, .note-prose td { border: 1px solid var(--border); padding: 0.3em 0.6em; vertical-align: top; min-width: 3em; }
+.note-prose table { border-collapse: collapse; margin: 0.8em 0; table-layout: auto; width: 33.33%; }
+/* every column dragged to a width: TipTap sets an inline px width */
+.note-prose table[style^="width"] { table-layout: fixed; }
+.note-prose th, .note-prose td { border: 1px solid var(--border); padding: 0.3em 0.6em; vertical-align: top; min-width: 3em; position: relative; }
+.note-prose .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: -2px; width: 4px; background: var(--accent); pointer-events: none; z-index: 2; }
+.note-prose.resize-cursor, .note-prose .resize-cursor { cursor: col-resize; }
+body.an-row-resize, body.an-row-resize * { cursor: row-resize !important; }
+.table-guide { position: absolute; background: var(--accent); pointer-events: none; z-index: 5; }
+.table-add { position: absolute; z-index: 4; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: none; color: var(--text-muted); font: 700 17px/1 system-ui, sans-serif; opacity: 0.55; cursor: pointer; }
+.table-add:hover { color: var(--accent); opacity: 1; }
+/* calendar icon after dd-MM-yyyy dates */
+.note-prose .date-pick { display: inline-flex; align-items: center; margin-left: 3px; vertical-align: -0.05em; color: var(--text-muted); opacity: 0.6; cursor: pointer; user-select: none; }
+.note-prose .date-pick:hover { color: var(--accent); opacity: 1; }
+/* status lozenge */
+.note-prose .status { display: inline-block; padding: 0 6px; border-radius: 3px; font-size: 0.78em; font-weight: 700; line-height: 1.6; vertical-align: 0.08em; cursor: default; user-select: none; }
+.note-prose .status.ProseMirror-selectednode { outline: 2px solid var(--accent); outline-offset: 1px; }
+.note-prose .status-grey { background: var(--status-grey-bg); color: var(--status-grey-fg); }
+.note-prose .status-blue { background: var(--status-blue-bg); color: var(--status-blue-fg); }
+.note-prose .status-green { background: var(--status-green-bg); color: var(--status-green-fg); }
+.note-prose .status-yellow { background: var(--status-yellow-bg); color: var(--status-yellow-fg); }
+.note-prose .status-red { background: var(--status-red-bg); color: var(--status-red-fg); }
+.note-prose .status-purple { background: var(--status-purple-bg); color: var(--status-purple-fg); }
+/* editor shortcut hints (top-right "i") */
+.shortcut-hints { position: absolute; top: 8px; right: 16px; z-index: 6; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; pointer-events: none; }
+.shortcut-hints > * { pointer-events: auto; }
+.shortcut-hints-btn { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-app); color: var(--text-muted); font: italic 600 12px Georgia, serif; opacity: 0.55; }
+.shortcut-hints-btn:hover { opacity: 1; color: var(--accent); border-color: var(--accent); }
+.shortcut-hints-panel { padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: color-mix(in srgb, var(--bg-app) 70%, transparent); backdrop-filter: blur(2px); font-size: 11.5px; line-height: 1.7; color: var(--text-muted); opacity: 0.8; min-width: 210px; }
+.shortcut-hints-panel:hover { opacity: 1; }
+.shortcut-hints-panel kbd { font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: var(--text); white-space: pre; }
 .note-prose th { background: var(--table-header-bg); font-weight: 600; text-align: left; }
 .note-prose td > p, .note-prose th > p { margin: 0; }
+/* rich cells: lists / headings sit tight; bold still shows in the (already semibold) header row */
+.note-prose :is(td, th) > :is(ul, ol) { margin: 0.1em 0; padding-left: 1.3em; }
+.note-prose :is(td, th) li > p { margin: 0; }
+.note-prose :is(td, th) > :is(h1, h2, h3, h4, h5, h6) { margin: 0.15em 0; }
+.note-prose th strong { font-weight: 800; }
 .note-prose .selectedCell { background: var(--cell-selected); }
 .note-prose .tableWrapper { overflow-x: auto; }
 .note-prose img.note-img { display: inline-block; max-width: 100%; height: auto; border-radius: 4px; vertical-align: bottom; }
 .note-prose img.note-img:not([src]) { min-width: 8em; min-height: 2em; border: 1px dashed var(--border); }
 .note-prose img.note-img.ProseMirror-selectednode { outline: 2px solid var(--accent); }
 
-/* Phase 8: wiki-links (Ctrl+click opens; faded = note doesn't exist yet) */
-.note-prose a.wikilink { color: var(--accent); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); cursor: text; }
+/* Phase 8: wiki-links (click opens; faded = note doesn't exist yet) */
+.note-prose a.wikilink { color: var(--accent); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); cursor: pointer; }
 .note-prose a.wikilink:hover { border-bottom-color: var(--accent); }
 .note-prose a.wikilink.is-missing { color: color-mix(in srgb, var(--accent) 55%, var(--text-muted)); border-bottom-style: dashed; }
 .note-prose a.wikilink.ProseMirror-selectednode { outline: 2px solid var(--accent); border-radius: 2px; }
@@ -183,3 +223,20 @@ body.ctrl-down .note-prose a.wikilink { cursor: pointer; }
 /* Find / replace */
 .note-prose .find-hit { background: var(--find-hit); border-radius: 2px; }
 .note-prose .find-hit-current { background: var(--find-current); outline: 1px solid var(--find-current-ring); }
+
+/* diagram blocks (Excalidraw) */
+.note-prose .diagram-block { margin: 0.8em 0; }
+.note-prose .diagram-frame { position: relative; display: inline-block; min-width: 200px; max-width: 100%; border: 1px solid transparent; border-radius: 6px; cursor: default; }
+.note-prose .diagram-frame:hover, .note-prose .diagram-block.is-selected .diagram-frame { border-color: var(--border); }
+.note-prose .diagram-block.is-selected .diagram-frame { outline: 2px solid var(--accent); outline-offset: 1px; }
+.note-prose .diagram-svg { display: block; max-width: 100%; height: auto; }
+.note-prose .diagram-empty { padding: 28px 20px; border: 1px dashed var(--border); border-radius: 6px; color: var(--text-muted); font-size: 0.85em; text-align: center; }
+.note-prose .diagram-edit { position: absolute; top: 6px; right: 6px; padding: 1px 8px; font-size: 12px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-app); color: var(--text-muted); opacity: 0; }
+.note-prose .diagram-frame:hover .diagram-edit { opacity: 1; }
+.note-prose .diagram-edit:hover { color: var(--accent); border-color: var(--accent); }
+.diagram-modal { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; background: var(--bg-app); }
+.diagram-modal-bar { display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.diagram-modal-canvas { position: relative; flex: 1; min-height: 0; }
+
+/* Notepad/Saved note dragged over the Files tree */
+.an-drop-target { background: var(--bg-selected) !important; box-shadow: inset 0 0 0 1px var(--accent); }

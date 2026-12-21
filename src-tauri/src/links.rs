@@ -16,7 +16,11 @@ pub struct LinkUpdate {
 }
 
 fn strip_md(s: &str) -> &str {
-    if s.len() >= 3 && s[s.len() - 3..].eq_ignore_ascii_case(".md") { &s[..s.len() - 3] } else { s }
+    if s.len() >= 3 && s[s.len() - 3..].eq_ignore_ascii_case(".md") {
+        &s[..s.len() - 3]
+    } else {
+        s
+    }
 }
 
 fn stem_of(path: &str) -> &str {
@@ -50,7 +54,10 @@ impl Rename {
         let n = strip_md(name.trim()).replace('\\', "/");
         let out = if n.eq_ignore_ascii_case(&self.old_path) && n.contains('/') {
             self.new_path.to_string()
-        } else if !n.contains('/') && n.eq_ignore_ascii_case(&self.old_stem) && (self.bare || self.old_path == self.old_stem) {
+        } else if !n.contains('/')
+            && n.eq_ignore_ascii_case(&self.old_stem)
+            && (self.bare || self.old_path == self.old_stem)
+        {
             self.new_stem.to_string()
         } else {
             return None;
@@ -111,7 +118,13 @@ fn rewrite_note(text: &str, r: &[Rename]) -> Option<(String, usize)> {
     let mut fence: Option<&str> = None;
     for line in text.split_inclusive('\n') {
         let t = line.trim_start();
-        let marker = if t.starts_with("```") { Some("```") } else if t.starts_with("~~~") { Some("~~~") } else { None };
+        let marker = if t.starts_with("```") {
+            Some("```")
+        } else if t.starts_with("~~~") {
+            Some("~~~")
+        } else {
+            None
+        };
         match (fence, marker) {
             (None, Some(m)) => {
                 fence = Some(m);
@@ -137,7 +150,12 @@ fn update(root: &Path, moves: &[(String, String)], apply: bool) -> Result<LinkUp
         .into_iter()
         .filter_entry(|e| e.depth() == 0 || !e.file_name().to_string_lossy().starts_with('.'))
         .filter_map(Result::ok)
-        .filter(|e| e.file_type().is_file() && e.path().extension().is_some_and(|x| x.eq_ignore_ascii_case("md")))
+        .filter(|e| {
+            e.file_type().is_file()
+                && e.path()
+                    .extension()
+                    .is_some_and(|x| x.eq_ignore_ascii_case("md"))
+        })
         .filter_map(|e| Some((rel_path(root, e.path())?, e.into_path())))
         .collect();
     // A moved folder = one rename per note now inside it.
@@ -158,7 +176,9 @@ fn update(root: &Path, moves: &[(String, String)], apply: bool) -> Result<LinkUp
     let r: Vec<Rename> = pairs
         .iter()
         .map(|(old, new)| {
-            let bare = !notes.iter().any(|(rel, _)| rel != new && stem_of(rel).eq_ignore_ascii_case(stem_of(old)));
+            let bare = !notes
+                .iter()
+                .any(|(rel, _)| rel != new && stem_of(rel).eq_ignore_ascii_case(stem_of(old)));
             Rename::new(old, new, bare)
         })
         .collect();
@@ -167,7 +187,9 @@ fn update(root: &Path, moves: &[(String, String)], apply: bool) -> Result<LinkUp
     }
     let mut result = LinkUpdate::default();
     for (rel, abs) in notes {
-        let Ok(text) = std::fs::read_to_string(&abs) else { continue };
+        let Ok(text) = std::fs::read_to_string(&abs) else {
+            continue;
+        };
         if !text.contains("[[") {
             continue;
         }
@@ -186,7 +208,11 @@ fn update(root: &Path, moves: &[(String, String)], apply: bool) -> Result<LinkUp
 /// After renames/moves (pairs of vault-relative note or folder paths, already done on disk):
 /// count (apply=false) or rewrite (apply=true) the [[links]] that pointed at the old paths.
 #[tauri::command]
-pub async fn update_links(state: State<'_, SettingsState>, moves: Vec<(String, String)>, apply: bool) -> Result<LinkUpdate, String> {
+pub async fn update_links(
+    state: State<'_, SettingsState>,
+    moves: Vec<(String, String)>,
+    apply: bool,
+) -> Result<LinkUpdate, String> {
     update(&state.vault_root()?, &moves, apply)
 }
 
@@ -206,27 +232,46 @@ mod tests {
     fn line_forms() {
         let cases = [
             ("See [[Old Name]].", "See [[New]]."),
-            ("[[old name|alias]] and [[Old Name#Heading]]", "[[New|alias]] and [[New#Heading]]"),
-            ("[[Work/Old Name]] [[Work/Old Name.md|x]]", "[[Work/New]] [[Work/New.md|x]]"),
+            (
+                "[[old name|alias]] and [[Old Name#Heading]]",
+                "[[New|alias]] and [[New#Heading]]",
+            ),
+            (
+                "[[Work/Old Name]] [[Work/Old Name.md|x]]",
+                "[[Work/New]] [[Work/New.md|x]]",
+            ),
             ("![[Old Name]] embed", "![[New]] embed"),
             ("| [[Old Name\\|a]] | b |", "| [[New\\|a]] | b |"),
-            ("`[[Old Name]]` stays, [[Old Name]] changes", "`[[Old Name]]` stays, [[New]] changes"),
-            ("[[Other]] [[Old Namex]] [[Other/Old Name]]", "[[Other]] [[Old Namex]] [[Other/Old Name]]"),
+            (
+                "`[[Old Name]]` stays, [[Old Name]] changes",
+                "`[[Old Name]]` stays, [[New]] changes",
+            ),
+            (
+                "[[Other]] [[Old Namex]] [[Other/Old Name]]",
+                "[[Other]] [[Old Namex]] [[Other/Old Name]]",
+            ),
             ("ünïcode [[Old Name]] ✓", "ünïcode [[New]] ✓"),
         ];
         for (input, want) in cases {
             assert_eq!(rewrite_line(input, &r(true)).0, want, "{input}");
         }
         // Ambiguous bare name: only path-form links change.
-        assert_eq!(rewrite_line("[[Old Name]] [[Work/Old Name]]", &r(false)).0, "[[Old Name]] [[Work/New]]");
+        assert_eq!(
+            rewrite_line("[[Old Name]] [[Work/Old Name]]", &r(false)).0,
+            "[[Old Name]] [[Work/New]]"
+        );
     }
 
     #[test]
     fn skips_fences() {
-        let text = "a [[Old Name]]\n```\n[[Old Name]]\n```\n~~~md\n[[Old Name]]\n~~~\nb [[Old Name]]\n";
+        let text =
+            "a [[Old Name]]\n```\n[[Old Name]]\n```\n~~~md\n[[Old Name]]\n~~~\nb [[Old Name]]\n";
         let (out, n) = rewrite_note(text, &r(true)).unwrap();
         assert_eq!(n, 2);
-        assert_eq!(out, "a [[New]]\n```\n[[Old Name]]\n```\n~~~md\n[[Old Name]]\n~~~\nb [[New]]\n");
+        assert_eq!(
+            out,
+            "a [[New]]\n```\n[[Old Name]]\n```\n~~~md\n[[Old Name]]\n~~~\nb [[New]]\n"
+        );
         assert!(rewrite_note("no links here", &r(true)).is_none());
     }
 
@@ -242,17 +287,39 @@ mod tests {
         fs::write(v.join(".trash/T.md"), "[[Old Name]]").unwrap();
 
         let dry = update(&v, &mv("Work/Old Name.md", "Work/New.md"), false).unwrap();
-        assert_eq!(dry, LinkUpdate { files: vec!["A.md".into()], links: 2 });
-        assert_eq!(fs::read_to_string(v.join("A.md")).unwrap(), "[[Old Name]] and [[Old Name|x]]", "dry run writes nothing");
+        assert_eq!(
+            dry,
+            LinkUpdate {
+                files: vec!["A.md".into()],
+                links: 2
+            }
+        );
+        assert_eq!(
+            fs::read_to_string(v.join("A.md")).unwrap(),
+            "[[Old Name]] and [[Old Name|x]]",
+            "dry run writes nothing"
+        );
 
         update(&v, &mv("Work/Old Name.md", "Work/New.md"), true).unwrap();
-        assert_eq!(fs::read_to_string(v.join("A.md")).unwrap(), "[[New]] and [[New|x]]");
-        assert_eq!(fs::read_to_string(v.join(".trash/T.md")).unwrap(), "[[Old Name]]", "trash untouched");
+        assert_eq!(
+            fs::read_to_string(v.join("A.md")).unwrap(),
+            "[[New]] and [[New|x]]"
+        );
+        assert_eq!(
+            fs::read_to_string(v.join(".trash/T.md")).unwrap(),
+            "[[Old Name]]",
+            "trash untouched"
+        );
 
         // Another "Old Name" note exists → bare links are ambiguous and stay.
         fs::write(v.join("C.md"), "[[Old Name]]").unwrap();
         fs::write(v.join("Old Name.md"), "different note").unwrap();
-        assert_eq!(update(&v, &mv("Work/Old Name.md", "Work/New.md"), false).unwrap().links, 0);
+        assert_eq!(
+            update(&v, &mv("Work/Old Name.md", "Work/New.md"), false)
+                .unwrap()
+                .links,
+            0
+        );
         fs::remove_dir_all(&v).unwrap();
     }
 
@@ -263,14 +330,26 @@ mod tests {
         fs::create_dir_all(v.join("Archive/Sub")).unwrap(); // "Projects" was renamed to "Archive"
         fs::write(v.join("Archive/Plan.md"), "").unwrap();
         fs::write(v.join("Archive/Sub/Deep.md"), "").unwrap();
-        fs::write(v.join("Index.md"), "[[Projects/Plan]] [[Projects/Sub/Deep|d]] [[Plan]] [[Projects/Other]]").unwrap();
+        fs::write(
+            v.join("Index.md"),
+            "[[Projects/Plan]] [[Projects/Sub/Deep|d]] [[Plan]] [[Projects/Other]]",
+        )
+        .unwrap();
         let r = update(&v, &mv("Projects", "Archive"), true).unwrap();
         assert_eq!(r.links, 2);
-        assert_eq!(fs::read_to_string(v.join("Index.md")).unwrap(), "[[Archive/Plan]] [[Archive/Sub/Deep|d]] [[Plan]] [[Projects/Other]]");
+        assert_eq!(
+            fs::read_to_string(v.join("Index.md")).unwrap(),
+            "[[Archive/Plan]] [[Archive/Sub/Deep|d]] [[Plan]] [[Projects/Other]]"
+        );
         // Moving a note keeps its name: bare links need nothing.
         fs::write(v.join("Moved.md"), "").unwrap();
         fs::write(v.join("Ref.md"), "[[Moved]]").unwrap();
-        assert_eq!(update(&v, &mv("Archive/Moved.md", "Moved.md"), false).unwrap().links, 0);
+        assert_eq!(
+            update(&v, &mv("Archive/Moved.md", "Moved.md"), false)
+                .unwrap()
+                .links,
+            0
+        );
         fs::remove_dir_all(&v).unwrap();
     }
 }

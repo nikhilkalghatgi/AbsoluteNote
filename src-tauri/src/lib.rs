@@ -1,3 +1,4 @@
+mod clip;
 mod fs;
 mod links;
 mod search;
@@ -13,12 +14,21 @@ pub fn allow_assets(app: &tauri::AppHandle, root: &std::path::Path) {
     }
 }
 
+/// Launched by Chrome/Edge as the web-clipper host: handle that and return true (no window, the caller exits).
+pub fn clip_host() -> bool {
+    clip::try_run_host()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let settings = settings::SettingsState::load(app.handle())?;
+            let app_data = app.path().app_data_dir()?;
+            std::thread::spawn(move || clip::register(&app_data));
             let watcher = watch::WatcherState::default();
             let db = app.path().app_data_dir()?.join("search.db");
             app.manage(search::SearchIndex::open(&db)?);

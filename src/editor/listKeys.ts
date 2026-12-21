@@ -114,52 +114,28 @@ export const TabIndent = Extension.create({
   },
 });
 
-/** Text range of a list: start of its first text block .. end of its last one. */
-function textRange(list: import("@tiptap/pm/model").Node, base: number) {
-  let start = -1;
-  let end = -1;
-  list.descendants((n, pos) => {
-    if (!n.isTextblock) return true;
-    if (start < 0) start = base + pos + 1;
-    end = base + pos + 1 + n.content.size;
-    return false;
-  });
-  return { start, end };
-}
-
 /**
  * Toolbar bullet / numbered button:
  * - not in a list → make one;
- * - the whole (outermost) list selected → change its type / unwrap (stock toggle);
- * - several items selected → indent them into a sub-list of that type;
- * - caret in an item → empty item is indented into a sub-list, otherwise a new sub-item is started under it.
+ * - caret on a line started with Shift+Enter inside an item → that line becomes a sub-item of this type;
+ * - in a list of the same type → the line(s) leave the list and become normal paragraphs;
+ * - in a list of the other type → that (innermost) list switches type.
+ * Sub-lists otherwise come from Shift+Enter + button, or typing "- " / "1. " at the start of an item.
  */
 export function listButton(editor: Editor, type: ListType) {
   const toggle = () => (type === "bulletList" ? editor.chain().focus().toggleBulletList().run() : editor.chain().focus().toggleOrderedList().run());
   const { selection } = editor.state;
   const { $from } = selection;
   let inner = -1;
-  let outer = -1;
   for (let d = $from.depth; d > 0; d--) {
-    if (!LISTS.includes($from.node(d).type.name)) continue;
-    if (inner < 0) inner = d;
-    outer = d;
+    if (LISTS.includes($from.node(d).type.name)) {
+      inner = d;
+      break;
+    }
   }
   if (inner < 0) return toggle();
   const item = $from.node(inner + 1);
   if (item?.type.name !== "listItem") return toggle(); // checklists keep the stock behaviour
-
-  if (!selection.empty) {
-    const top = $from.node(outer);
-    const r = textRange(top, $from.before(outer) + 1);
-    if (selection.from <= r.start && selection.to >= r.end) return toggle();
-    return editor
-      .chain()
-      .focus()
-      .sinkListItem("listItem")
-      .command(({ tr }) => (setInnermostListType(tr, type), true))
-      .run();
-  }
 
   const para = $from.parent;
   // Caret on a line started with Shift/Ctrl+Enter (hard break): that line becomes the sub-item, in place.
@@ -184,21 +160,17 @@ export function listButton(editor: Editor, type: ListType) {
       })
       .run();
   }
-  if (para.content.size === 0 && editor.can().sinkListItem("listItem")) {
-    return editor
-      .chain()
-      .focus()
-      .sinkListItem("listItem")
-      .command(({ tr }) => (setInnermostListType(tr, type), true))
-      .run();
+  if ($from.node(inner).type.name !== type) {
+    return editor.chain().focus().command(({ tr }) => (setInnermostListType(tr, type), true)).run();
   }
-  // New empty sub-item under this item (into its existing sub-list of that type, if any).
-  const itemEnd = $from.after(inner + 1) - 1; // end of the item's content
-  const last = item.lastChild;
-  const newItem = { type: "listItem", content: [{ type: "paragraph" }] };
-  if (last && last.type.name === type && item.childCount > 1) {
-    const at = itemEnd - last.nodeSize + 1; // start of that sub-list's content
-    return editor.chain().focus().insertContentAt(at, newItem).setTextSelection(at + 2).run();
+  return unlist(editor);
+}
+
+/** Lift the selected list item(s) all the way out, so they become plain paragraphs. */
+function unlist(editor: Editor): boolean {
+  editor.commands.focus();
+  for (let i = 0; i < 12 && editor.isActive("listItem"); i++) {
+    if (!editor.commands.liftListItem("listItem")) break;
   }
-  return editor.chain().focus().insertContentAt(itemEnd, { type, content: [newItem] }).setTextSelection(itemEnd + 3).run();
+  return true;
 }

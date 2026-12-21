@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "AbsoluteNote Clipper",
+  "version": "0.1.0",
+  "description": "Save web pages, selections and links into your AbsoluteNote vault (Saved section), even when the app is closed.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmnqeU0MyKQl5UaUk1Tbodq5qVnsBlziutREWMw5K4hNDiZ6jvTA5dt4B4KsOV5BQaXCFIpKM9h0z/c6wEJAGdn3juOUDXbVre8uK4GOEobjIRgGmRwlYhuRJVFKDwWFrZnOc59bI3dVx1wzOYp5ideaG2bS5WENTDVssdbh/Bn+KO+oi5QZdIA82Pz5gCrrOBwPAscJe57Ikj2H8gCDLpU9bo38LE7ODW3a00Ch2uSgIQREHZhENM6+IB3sjjNZkotI0WMlF0lyFSdwLdUS47/vU7wYMmvEa9QZXrQPDzIXBwzkll2Vos0+mGfzL51ajk13j/EC7fyTyLeQmisk+3QIDAQAB",
+  "permissions": [
+    "contextMenus",
+    "activeTab",
+    "scripting",
+    "nativeMessaging",
+    "notifications"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Save page to AbsoluteNote",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png"
+    }
+  },
+  "icons": {
+    "16": "icons/16.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  }
+}

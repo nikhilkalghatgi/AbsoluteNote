@@ -27,7 +27,10 @@ impl SettingsState {
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default();
-        Ok(Self { file, inner: Mutex::new(inner) })
+        Ok(Self {
+            file,
+            inner: Mutex::new(inner),
+        })
     }
 
     pub fn get(&self) -> Settings {
@@ -35,7 +38,11 @@ impl SettingsState {
     }
 
     pub fn vault_root(&self) -> Result<PathBuf, String> {
-        let root = self.get().vault_path.map(PathBuf::from).ok_or("No vault configured")?;
+        let root = self
+            .get()
+            .vault_path
+            .map(PathBuf::from)
+            .ok_or("No vault configured")?;
         if !root.is_dir() {
             return Err(format!("Vault folder not found: {}", root.display()));
         }
@@ -75,7 +82,10 @@ pub fn set_vault_path(
 }
 
 #[tauri::command]
-pub fn set_session(state: State<'_, SettingsState>, session: serde_json::Value) -> Result<(), String> {
+pub fn set_session(
+    state: State<'_, SettingsState>,
+    session: serde_json::Value,
+) -> Result<(), String> {
     state.update(|s| s.session = session).map(|_| ())
 }
 
@@ -85,7 +95,9 @@ pub fn dev_vault_path() -> Option<String> {
     if !cfg!(debug_assertions) {
         return None;
     }
-    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("dev-vault");
+    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("dev-vault");
     p.canonicalize().ok().map(|p| {
         // Strip the \\?\ prefix canonicalize adds on Windows.
         let s = p.to_string_lossy().into_owned();

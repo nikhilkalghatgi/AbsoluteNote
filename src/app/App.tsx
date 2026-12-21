@@ -17,6 +17,7 @@ import { SlashMenu } from "../components/SlashMenu";
 import { MarginDialog } from "../components/MarginDialog";
 import { EditorMenu } from "../components/EditorMenu";
 import { Tooltip } from "../components/Tooltip";
+import { UpdateBanner } from "../components/UpdateBanner";
 import { useShortcuts } from "./useShortcuts";
 import { FONT_STYLES } from "./formatOptions";
 
@@ -130,6 +131,7 @@ export default function App() {
       <MarginDialog />
       <EditorMenu />
       <Tooltip />
+      <UpdateBanner />
       {notice && (
         <div className="fixed bottom-4 right-4 max-w-sm px-3 py-2 rounded-md shadow-lg border border-line bg-app text-danger">
           {notice}

@@ -40,13 +40,21 @@ fn is_note(p: &Path) -> bool {
 
 fn stat(p: &Path) -> Option<(i64, i64)> {
     let m = std::fs::metadata(p).ok()?;
-    let mtime = m.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_millis() as i64;
+    let mtime = m
+        .modified()
+        .ok()?
+        .duration_since(UNIX_EPOCH)
+        .ok()?
+        .as_millis() as i64;
     Some((mtime, m.len() as i64))
 }
 
 fn title_of(rel: &str) -> String {
     let name = rel.rsplit('/').next().unwrap_or(rel);
-    name.strip_suffix(".md").or_else(|| name.strip_suffix(".MD")).unwrap_or(name).to_string()
+    name.strip_suffix(".md")
+        .or_else(|| name.strip_suffix(".MD"))
+        .unwrap_or(name)
+        .to_string()
 }
 
 /// Every note under `dir` (skipping dot-folders), as (vault-relative path, absolute path).
@@ -75,7 +83,13 @@ pub fn to_fts_query(q: &str) -> Option<String> {
         terms
             .iter()
             .enumerate()
-            .map(|(i, t)| if i == last { format!("\"{t}\"*") } else { format!("\"{t}\"") })
+            .map(|(i, t)| {
+                if i == last {
+                    format!("\"{t}\"*")
+                } else {
+                    format!("\"{t}\"")
+                }
+            })
             .collect::<Vec<_>>()
             .join(" "),
     )
@@ -92,7 +106,9 @@ impl SearchIndex {
              CREATE VIRTUAL TABLE IF NOT EXISTS fts USING fts5(title, body, tokenize = 'unicode61 remove_diacritics 2');",
         )
         .map_err(err)?;
-        Ok(Self { conn: Mutex::new(conn) })
+        Ok(Self {
+            conn: Mutex::new(conn),
+        })
     }
 
     #[cfg(test)]
@@ -105,39 +121,64 @@ impl SearchIndex {
         let conn = self.conn.lock().unwrap();
         let key = root.to_string_lossy();
         let current: Option<String> = conn
-            .query_row("SELECT value FROM meta WHERE key = 'vault'", [], |r| r.get(0))
+            .query_row("SELECT value FROM meta WHERE key = 'vault'", [], |r| {
+                r.get(0)
+            })
             .optional()?;
         if current.as_deref() != Some(&*key) {
             conn.execute_batch("DELETE FROM fts; DELETE FROM files;")?;
-            conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('vault', ?1)", [&*key])?;
+            conn.execute(
+                "INSERT OR REPLACE INTO meta (key, value) VALUES ('vault', ?1)",
+                [&*key],
+            )?;
         }
         Ok(())
     }
 
-    fn upsert(conn: &Connection, rel: &str, abs: &Path, mtime: i64, size: i64) -> rusqlite::Result<()> {
+    fn upsert(
+        conn: &Connection,
+        rel: &str,
+        abs: &Path,
+        mtime: i64,
+        size: i64,
+    ) -> rusqlite::Result<()> {
         let body = std::fs::read_to_string(abs).unwrap_or_default();
-        let id: Option<i64> = conn.query_row("SELECT id FROM files WHERE path = ?1", [rel], |r| r.get(0)).optional()?;
+        let id: Option<i64> = conn
+            .query_row("SELECT id FROM files WHERE path = ?1", [rel], |r| r.get(0))
+            .optional()?;
         let id = match id {
             Some(id) => {
-                conn.execute("UPDATE files SET mtime = ?1, size = ?2 WHERE id = ?3", params![mtime, size, id])?;
+                conn.execute(
+                    "UPDATE files SET mtime = ?1, size = ?2 WHERE id = ?3",
+                    params![mtime, size, id],
+                )?;
                 conn.execute("DELETE FROM fts WHERE rowid = ?1", [id])?;
                 id
             }
             None => {
-                conn.execute("INSERT INTO files (path, mtime, size) VALUES (?1, ?2, ?3)", params![rel, mtime, size])?;
+                conn.execute(
+                    "INSERT INTO files (path, mtime, size) VALUES (?1, ?2, ?3)",
+                    params![rel, mtime, size],
+                )?;
                 conn.last_insert_rowid()
             }
         };
-        conn.execute("INSERT INTO fts (rowid, title, body) VALUES (?1, ?2, ?3)", params![id, title_of(rel), body])?;
+        conn.execute(
+            "INSERT INTO fts (rowid, title, body) VALUES (?1, ?2, ?3)",
+            params![id, title_of(rel), body],
+        )?;
         Ok(())
     }
 
     /// Remove `rel` and, if it was a folder, everything under it.
     fn remove(conn: &Connection, rel: &str) -> rusqlite::Result<()> {
         let prefix = format!("{rel}/");
-        let mut stmt = conn.prepare("SELECT id FROM files WHERE path = ?1 OR substr(path, 1, ?2) = ?3")?;
+        let mut stmt =
+            conn.prepare("SELECT id FROM files WHERE path = ?1 OR substr(path, 1, ?2) = ?3")?;
         let ids: Vec<i64> = stmt
-            .query_map(params![rel, prefix.chars().count() as i64, prefix], |r| r.get(0))?
+            .query_map(params![rel, prefix.chars().count() as i64, prefix], |r| {
+                r.get(0)
+            })?
             .collect::<Result<_, _>>()?;
         for id in ids {
             conn.execute("DELETE FROM fts WHERE rowid = ?1", [id])?;
@@ -153,7 +194,8 @@ impl SearchIndex {
         let known: HashMap<String, (i64, i64)> = {
             let conn = self.conn.lock().unwrap();
             let mut stmt = conn.prepare("SELECT path, mtime, size FROM files")?;
-            let rows = stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, (r.get(1)?, r.get(2)?))))?;
+            let rows =
+                stmt.query_map([], |r| Ok((r.get::<_, String>(0)?, (r.get(1)?, r.get(2)?))))?;
             rows.collect::<Result<_, _>>()?
         };
         let mut seen = std::collections::HashSet::with_capacity(on_disk.len());
@@ -216,7 +258,9 @@ impl SearchIndex {
     }
 
     pub fn query(&self, q: &str, limit: usize) -> rusqlite::Result<Vec<Hit>> {
-        let Some(fts) = to_fts_query(q) else { return Ok(Vec::new()) };
+        let Some(fts) = to_fts_query(q) else {
+            return Ok(Vec::new());
+        };
         let conn = self.conn.lock().unwrap();
         // Title matches weigh 5x body matches. \u{1}/\u{2} mark the hit in the snippet.
         let mut stmt = conn.prepare_cached(
@@ -226,7 +270,12 @@ impl SearchIndex {
              ORDER BY bm25(fts, 5.0, 1.0)
              LIMIT ?2",
         )?;
-        let rows = stmt.query_map(params![fts, limit as i64], |r| Ok(Hit { path: r.get(0)?, snippet: r.get(1)? }))?;
+        let rows = stmt.query_map(params![fts, limit as i64], |r| {
+            Ok(Hit {
+                path: r.get(0)?,
+                snippet: r.get(1)?,
+            })
+        })?;
         rows.collect()
     }
 }
@@ -235,7 +284,9 @@ impl SearchIndex {
 pub fn start_sync(app: &AppHandle, root: PathBuf) {
     let app = app.clone();
     std::thread::spawn(move || {
-        let Some(idx) = app.try_state::<SearchIndex>() else { return };
+        let Some(idx) = app.try_state::<SearchIndex>() else {
+            return;
+        };
         let t = Instant::now();
         match idx.sync_all(&root) {
             Ok(n) => {
@@ -248,10 +299,19 @@ pub fn start_sync(app: &AppHandle, root: PathBuf) {
 }
 
 #[tauri::command]
-pub async fn search_notes(state: State<'_, SearchIndex>, query: String, limit: Option<usize>) -> Result<SearchResult, String> {
+pub async fn search_notes(
+    state: State<'_, SearchIndex>,
+    query: String,
+    limit: Option<usize>,
+) -> Result<SearchResult, String> {
     let t = Instant::now();
-    let hits = state.query(&query, limit.unwrap_or(50).min(200)).map_err(err)?;
-    Ok(SearchResult { hits, ms: t.elapsed().as_secs_f64() * 1000.0 })
+    let hits = state
+        .query(&query, limit.unwrap_or(50).min(200))
+        .map_err(err)?;
+    Ok(SearchResult {
+        hits,
+        ms: t.elapsed().as_secs_f64() * 1000.0,
+    })
 }
 
 #[cfg(test)]
@@ -271,12 +331,22 @@ mod tests {
     #[ignore]
     fn bench_5000_notes() {
         let v = temp_vault("bench");
-        let words = ["alpha", "budget", "kernel", "vector", "matrix", "camera", "tensor", "pixel", "shader", "render", "notes", "meeting"];
+        let words = [
+            "alpha", "budget", "kernel", "vector", "matrix", "camera", "tensor", "pixel", "shader",
+            "render", "notes", "meeting",
+        ];
         for i in 0..5000 {
             let dir = v.join(format!("ws{}/proj{}", i % 10, i % 50));
             fs::create_dir_all(&dir).unwrap();
-            let body: String = (0..400).map(|j| words[(i * 7 + j * 13) % words.len()]).collect::<Vec<_>>().join(" ");
-            fs::write(dir.join(format!("Note {i}.md")), format!("# Note {i}\n\n{body} unique{i}\n")).unwrap();
+            let body: String = (0..400)
+                .map(|j| words[(i * 7 + j * 13) % words.len()])
+                .collect::<Vec<_>>()
+                .join(" ");
+            fs::write(
+                dir.join(format!("Note {i}.md")),
+                format!("# Note {i}\n\n{body} unique{i}\n"),
+            )
+            .unwrap();
         }
         let idx = SearchIndex::open(&v.join(".bench.db")).unwrap();
         let t = Instant::now();
@@ -301,7 +371,10 @@ mod tests {
         assert_eq!(to_fts_query("  "), None);
         assert_eq!(to_fts_query("- ... ?"), None);
         assert_eq!(to_fts_query("foo").unwrap(), "\"foo\"*");
-        assert_eq!(to_fts_query("a \"b OR c").unwrap(), "\"a\" \"b\" \"OR\" \"c\"*");
+        assert_eq!(
+            to_fts_query("a \"b OR c").unwrap(),
+            "\"a\" \"b\" \"OR\" \"c\"*"
+        );
     }
 
     #[test]
@@ -319,13 +392,26 @@ mod tests {
         let hits = idx.query("budget", 10).unwrap();
         assert_eq!(hits.len(), 2);
         assert_eq!(hits[0].path, "Work/Budget.md", "title match ranks first");
-        assert!(idx.query("cafe", 10).unwrap()[0].snippet.contains('\u{1}'), "diacritics folded + marked");
-        assert_eq!(idx.query("quart", 10).unwrap().len(), 1, "prefix on last term");
+        assert!(
+            idx.query("cafe", 10).unwrap()[0].snippet.contains('\u{1}'),
+            "diacritics folded + marked"
+        );
+        assert_eq!(
+            idx.query("quart", 10).unwrap().len(),
+            1,
+            "prefix on last term"
+        );
 
         // Folder renamed away → watcher reports old and new folder paths.
         fs::rename(v.join("Work/Sub"), v.join("Work/Moved")).unwrap();
-        idx.update_paths(&v, &["Work/Sub".into(), "Work/Moved".into()]).unwrap();
-        let paths: Vec<String> = idx.query("nested", 10).unwrap().into_iter().map(|h| h.path).collect();
+        idx.update_paths(&v, &["Work/Sub".into(), "Work/Moved".into()])
+            .unwrap();
+        let paths: Vec<String> = idx
+            .query("nested", 10)
+            .unwrap()
+            .into_iter()
+            .map(|h| h.path)
+            .collect();
         assert_eq!(paths, vec!["Work/Moved/Deep.md"]);
 
         fs::remove_file(v.join("Work/Budget.md")).unwrap();

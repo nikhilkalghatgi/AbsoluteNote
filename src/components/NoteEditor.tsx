@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { storage, type VaultPath } from "../storage";
 import { isNotepad, useVault } from "../state/vault";
 import { joinNote, splitFrontmatter } from "../editor/frontmatter";
@@ -8,6 +9,9 @@ import { buildExtensions } from "../editor/extensions";
 import { setCurrentNote } from "../editor/assets";
 import { imageFiles, insertImages } from "../editor/insertImages";
 import { useEditorStore } from "../state/editor";
+import { TableControls } from "./TableControls";
+import { ShortcutHints } from "./ShortcutHints";
+import "./diagram/DiagramView"; // registers the diagram block view
 
 const DEBOUNCE_MS = 500;
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -156,8 +160,25 @@ function EditorInner({ path, raw }: { path: VaultPath; raw: string }) {
     editorProps: {
       // Our own right-click menu (EditorMenu) instead of the webview's.
       handleDOMEvents: {
-        contextmenu: (_view, event) => {
+        contextmenu: (view, event) => {
           event.preventDefault();
+          const target = event.target as HTMLElement;
+          const lozenge = target.closest?.("[data-status]");
+          if (lozenge) {
+            const hit = view.posAtCoords({ left: event.clientX, top: event.clientY });
+            const d = view.posAtDOM(lozenge, 0);
+            const statusPos = [hit?.inside, hit?.pos, hit && hit.pos - 1, d, d - 1].find(
+              (p) => p != null && p >= 0 && view.state.doc.nodeAt(p)?.type.name === "status",
+            );
+            if (statusPos != null) view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, statusPos)));
+            useVault.getState().setEditorMenu({ x: event.clientX, y: event.clientY, statusPos: statusPos ?? undefined });
+            return true;
+          }
+          // Right-click in a table cell: put the caret there so row/column actions target it.
+          if (target.closest?.("td, th") && view.state.selection.empty) {
+            const hit = view.posAtCoords({ left: event.clientX, top: event.clientY });
+            if (hit) view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(hit.pos))));
+          }
           useVault.getState().setEditorMenu({ x: event.clientX, y: event.clientY });
           return true;
         },
@@ -268,8 +289,12 @@ function EditorInner({ path, raw }: { path: VaultPath; raw: string }) {
   );
 
   return (
-    <div ref={scroller} className="flex-1 min-h-0 overflow-auto" onScroll={track}>
-      <EditorContent editor={editor} className={`note-prose${lineNumbers ? " show-lines" : ""}${isNotepad(path) ? " notepad-note" : ""}`} />
+    <div className="relative flex-1 min-h-0 flex flex-col">
+      <div ref={scroller} className="relative flex-1 min-h-0 overflow-auto" onScroll={track}>
+        <EditorContent editor={editor} className={`note-prose${lineNumbers ? " show-lines" : ""}${isNotepad(path) ? " notepad-note" : ""}`} />
+        <TableControls editor={editor} scroller={scroller} />
+      </div>
+      <ShortcutHints />
     </div>
   );
 }

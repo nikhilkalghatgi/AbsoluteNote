@@ -24,7 +24,7 @@ Personal, lightweight Obsidian-style notes app. Single user. Read this whole fil
 
 | Layer | Choice |
 |---|---|
-| Shell | Tauri 2 |
+| Shell | Tauri 2 (+ plugin-updater, plugin-process for auto-update) |
 | Frontend | React 18 + TypeScript + Vite |
 | Styling | Tailwind CSS + CSS variables (`src/styles/theme.css`) |
 | Editor | TipTap (StarterKit, Table, Image, Color, TextStyle, Highlight, CodeBlockLowlight, Link, Placeholder) + a TipTap Markdown extension for load/save |
@@ -44,7 +44,7 @@ The vault is a plain folder. The app must produce files that open correctly in O
   - Wiki-links: `[[Note Name]]`, `[[Note Name|alias]]`
   - Images: write `![](assets/<file>)` relative to vault root; **read** both that and `![[file.png]]` (embeds are saved back in `![[...]]` form)
   - Code blocks: fenced with language tag (```cpp)
-- Tables: GFM only (no merged cells, no multi-line cells) — required for Obsidian compatibility.
+- Tables: GFM only (no merged cells; each row one line) — required for Obsidian compatibility. Multi-line cells, lists and headings inside a cell are written as inline HTML on the row line (`a<br>b`, `<ul><li>…</li></ul>`, `<h2>…</h2>`), which Obsidian renders. Column/row sizes: `<!-- table-size … -->` comment above the table.
 - Preserve YAML frontmatter (`---` block) and any unknown syntax verbatim (callouts, Dataview). Never drop content the editor doesn't understand.
 - Pasted images → `<vault>/assets/<yyyyMMdd-HHmmss>-<rand>.png` (visible folder: Obsidian ignores dot-folders; hidden in our tree).
 - Ignore dotfolders in the tree (`.obsidian`, `.trash`, `.git`) and the top-level `assets/` folder.

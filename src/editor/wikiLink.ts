@@ -15,7 +15,7 @@ export interface SuggestMatch {
 export interface WikiHooks {
   /** Vault path the target resolves to, or null if the note doesn't exist. */
   resolve(target: string): string | null;
-  /** Ctrl+click: open (creating if missing). */
+  /** Click: open in a tab (creating if missing). */
   open(target: string): void;
   suggest: {
     onChange(m: SuggestMatch | null, at: { left: number; bottom: number } | null): void;
@@ -124,10 +124,10 @@ export const WikiLink = Node.create({
         const path = hooks.resolve(target);
         a.textContent = alias || target;
         a.className = path ? "wikilink" : "wikilink is-missing";
-        a.title = `${path ?? `${target} (not created yet)`} — Ctrl+click to open`;
+        a.title = `${path ?? `${target} (not created yet)`} — click to open`;
       };
       a.addEventListener("mousedown", (e) => {
-        if (!(e.ctrlKey || e.metaKey) || e.button !== 0) return;
+        if (e.button !== 0) return;
         e.preventDefault();
         e.stopPropagation();
         hooks.open(current.attrs.target);

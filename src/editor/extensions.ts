@@ -17,6 +17,9 @@ import { ListKeys, TabIndent } from "./listKeys.ts";
 import { SlashMenu } from "./slashMenu.ts";
 import { CurrentLine } from "./currentLine.ts";
 import { FindReplace } from "./findReplace.ts";
+import { Status } from "./status.ts";
+import { DateShortcut } from "./dateShortcut.ts";
+import { Diagram } from "./diagram.ts";
 
 export const lowlight = createLowlight(common);
 /** Languages offered in the toolbar (any other fence tag is kept as-is). */
@@ -46,6 +49,9 @@ export function buildExtensions() {
     VaultImage.configure({ inline: true }),
     ImageEmbedSyntax,
     WikiLink,
+    Status,
+    Diagram,
+    DateShortcut,
     ListKeys,
     TabIndent,
     SlashMenu,

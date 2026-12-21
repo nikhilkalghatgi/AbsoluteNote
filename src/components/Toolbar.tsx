@@ -4,13 +4,14 @@ import { useEditorStore } from "../state/editor";
 import { useVault } from "../state/vault";
 import { CODE_LANGUAGES } from "../editor/extensions";
 import { listButton } from "../editor/listKeys";
+import { insertDiagram } from "../editor/insertDiagram";
 import { FONT_MAX, FONT_MIN } from "../state/vault";
 import { MenuButton } from "./MenuButton";
 import { FONT_STYLES } from "../app/formatOptions";
 import { imageFiles, insertImages } from "../editor/insertImages";
 import {
   IconBulletList, IconChecklist, IconChevronUp, IconCode, IconColAdd, IconColDelete,
-  IconImage, IconLineNumbers, IconNumberedList, IconRowAdd, IconRowDelete, IconTable, IconTableDelete,
+  IconDiagram, IconImage, IconLineNumbers, IconNumberedList, IconRowAdd, IconRowDelete, IconTable, IconTableDelete,
 } from "./icons";
 
 const TEXT_COLORS = [
@@ -111,6 +112,7 @@ export function Toolbar() {
           if (e && files.length) void insertImages(e, files, undefined, useVault.getState().notify);
         }}
       />
+      <Btn title="Diagram" disabled={off} onClick={() => e && insertDiagram(e)}><IconDiagram /></Btn>
       <Btn title="Code block" active={st?.code} disabled={off} onClick={() => run((c) => c.toggleCodeBlock())}><IconCode /></Btn>
       {st?.code && (
         <select

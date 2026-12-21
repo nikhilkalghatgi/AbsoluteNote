@@ -3,3 +3,7 @@ dist/
 src-tauri/target/
 src-tauri/gen/
 dev-vault/
+
+# release artifacts (scripts/release.ps1) - uploaded to the public releases repo, not committed
+/*.msi
+/latest.json

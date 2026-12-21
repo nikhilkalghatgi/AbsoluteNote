@@ -16,6 +16,7 @@ export function useShortcuts(enabled: boolean) {
     };
     window.addEventListener("mousedown", onPointer, true);
     const onKey = (e: KeyboardEvent) => {
+      if (document.body.classList.contains("diagram-open")) return; // the diagram editor owns the keyboard
       const s = useVault.getState();
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
       const key = e.key.toLowerCase();

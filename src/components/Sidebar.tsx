@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Tree, type NodeApi, type NodeRendererProps, type TreeApi } from "react-arborist";
-import { findNode, flattenNotes, isNotepad, useVault, WORKSPACES, workspaceNode, workspaceOf, type Workspace } from "../state/vault";
+import { findNode, flattenNotes, isNotepad, useVault, SAVED_DIR, WORKSPACES, workspaceNode, workspaceOf, type Workspace } from "../state/vault";
 import type { TreeNode } from "../storage";
 import { useSize } from "./useSize";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
@@ -78,6 +78,8 @@ function Row({ node, style, dragHandle }: NodeRendererProps<TreeNode>) {
       style={style}
       className={`group flex items-center h-full pr-1 cursor-pointer ${bg} ${isOpenNote ? "font-medium" : ""}`}
       title={node.id}
+      data-path={node.id}
+      data-kind={isDir || isPage ? "dir" : "file"}
       onContextMenu={(e) => {
         if (!node.isSelected) node.select();
         openMenu(e, node);
@@ -187,6 +189,18 @@ function NoteRow({ path, hint, onContextMenu, children }: { path: string; hint?:
   );
 }
 
+/** Appends "Undo move" (last move in the vault, from any section) when there is one to undo. */
+function withUndoMove(items: MenuItem[]): MenuItem[] {
+  const s = useVault.getState();
+  const last = s.lastMove;
+  if (!last) return items;
+  const what = last.length === 1 ? `"${stem(last[0][1])}"` : `${last.length} items`;
+  return [...items, { label: `Undo move of ${what}`, separator: true, onClick: () => void s.undoMove() }];
+}
+
+/** Drag payload for Notepad / Saved rows dropped on the Files tree. */
+const NOTE_DRAG = "application/x-absolutenote-path";
+
 function NotepadRow({ path, onMenu, editing, setEditing }: { path: string; onMenu: (e: React.MouseEvent) => void; editing: boolean; setEditing: (on: boolean) => void }) {
   const done = useRef(false);
   const finish = (value: string | null) => {
@@ -196,7 +210,14 @@ function NotepadRow({ path, onMenu, editing, setEditing }: { path: string; onMen
     if (value !== null && value.trim() && value !== stem(path)) void useVault.getState().rename(path, value);
   };
   return (
-    <div onDoubleClick={() => setEditing(true)}>
+    <div
+      onDoubleClick={() => setEditing(true)}
+      draggable={!editing}
+      onDragStart={(e) => {
+        e.dataTransfer.setData(NOTE_DRAG, path);
+        e.dataTransfer.effectAllowed = "move";
+      }}
+    >
       <NoteRow path={path} onContextMenu={onMenu}>
         {editing ? (
           <input
@@ -218,6 +239,63 @@ function NotepadRow({ path, onMenu, editing, setEditing }: { path: string; onMen
   );
 }
 
+const savedKey = (path: string) => `saved+${path}`;
+
+/** One site folder in the Saved section (collapsed by default). */
+function SavedGroup({
+  node,
+  rowFor,
+  onMenu,
+  editing,
+  setEditing,
+}: {
+  node: TreeNode;
+  rowFor: (path: string) => React.ReactNode;
+  onMenu: (e: React.MouseEvent) => void;
+  editing: boolean;
+  setEditing: (on: boolean) => void;
+}) {
+  const key = savedKey(node.path); // in sectionsClosed = expanded (groups start collapsed)
+  const open = useVault((s) => s.sectionsClosed.includes(key));
+  const notes = flattenNotes(node.children ?? []);
+  const finish = (value: string | null) => {
+    setEditing(false);
+    if (value !== null && value.trim() && value.trim() !== node.name) void useVault.getState().rename(node.path, value.trim());
+  };
+  return (
+    <div>
+      <div
+        className="h-6 flex items-center pl-1 pr-2 cursor-pointer select-none hover:bg-hover"
+        onClick={() => !editing && useVault.getState().toggleSection(key)}
+        onContextMenu={onMenu}
+        title={node.path}
+      >
+        <span className={`w-4 h-4 shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`}><IconChevronRight /></span>
+        <span className="shrink-0 w-4 mr-1 flex items-center justify-center text-[#d9a441]"><IconFolderSmall /></span>
+        {editing ? (
+          <input
+            autoFocus
+            defaultValue={node.name}
+            onFocus={(e) => e.currentTarget.select()}
+            onBlur={(e) => finish(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === "Enter") e.currentTarget.blur();
+              if (e.key === "Escape") finish(null);
+            }}
+            onClick={(e) => e.stopPropagation()}
+            className="flex-1 min-w-0 h-5 px-1 border border-accent rounded-sm outline-none bg-app select-text"
+          />
+        ) : (
+          <span className="flex-1 truncate font-semibold text-[13px]">{node.name}</span>
+        )}
+        <span className="text-[11px] text-muted tabular-nums">{notes.length}</span>
+      </div>
+      {open && <div className="pl-4">{notes.map((n) => rowFor(n.path))}</div>}
+    </div>
+  );
+}
+
 export function Sidebar() {
   const tree = useVault((s) => s.tree);
   const pendingEdit = useVault((s) => s.pendingEdit);
@@ -226,6 +304,9 @@ export function Sidebar() {
   const recent = useVault((s) => s.recent);
   const notepad = useVault((s) => s.notepad);
   const actions = useVault.getState;
+  const savedNode = tree.find((n) => n.kind === "dir" && n.name === SAVED_DIR);
+  const savedSites = (savedNode?.children ?? []).filter((n) => n.kind === "dir");
+  const savedLoose = (savedNode?.children ?? []).filter((n) => n.kind === "file");
 
   const treeRef = useRef<TreeApi<TreeNode> | undefined>(undefined);
   // Files box sizes to its visible rows (shrinks + scrolls when the panel is short)
@@ -362,7 +443,7 @@ export function Sidebar() {
           { label: targets.length > 1 ? `Delete ${targets.length} items` : "Delete", danger: true, onClick: () => s.trash(targets) },
         );
       }
-      setMenu({ x: e.clientX, y: e.clientY, items });
+      setMenu({ x: e.clientX, y: e.clientY, items: withUndoMove(items) });
     },
     [actions],
   );
@@ -370,17 +451,61 @@ export function Sidebar() {
   const padMenu = (path: string) => (e: React.MouseEvent) => {
     e.preventDefault();
     const s = actions();
-    const dir = s.targetDir();
     setMenu({
       x: e.clientX,
       y: e.clientY,
-      items: [
+      items: withUndoMove([
         { label: "Rename", onClick: () => setPadEdit(path) },
-        { label: `Move to ${dir ? `"${stem(dir + "/x")}"` : "vault root"}`, onClick: () => void s.move([path], dir) },
         { label: "Delete", danger: true, separator: true, onClick: () => void s.trash([path]) },
-      ],
+      ]),
     });
   };
+
+  /** Saved section: the Files menu without "New note". `group` = the site folder the item is in (or is). */
+  const savedMenu = (path: string, group: string | null) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const s = actions();
+    const parent = folderOf(path);
+    const sibs = (findNode(s.tree, parent)?.children ?? []).map((n) => n.path);
+    const at = sibs.indexOf(path);
+    const groupOpen = !!group && s.sectionsClosed.includes(savedKey(group));
+    setMenu({
+      x: e.clientX,
+      y: e.clientY,
+      items: withUndoMove([
+        ...(groupOpen ? [{ label: "Collapse", onClick: () => s.toggleSection(savedKey(group!)) }] : []),
+        {
+          label: "Collapse all",
+          onClick: () => s.sectionsClosed.filter((k) => k.startsWith("saved+")).forEach((k) => s.toggleSection(k)),
+        },
+        { label: "Move up", separator: true, disabled: at <= 0, onClick: () => s.nudge(path, -1) },
+        { label: "Move down", disabled: at < 0 || at >= sibs.length - 1, onClick: () => s.nudge(path, 1) },
+        { label: "Rename", separator: true, onClick: () => setPadEdit(path) },
+        { label: "Delete", danger: true, onClick: () => void s.trash([path]) },
+      ]),
+    });
+  };
+
+  const savedRow = (group: string | null) => (p: string) => (
+    <NotepadRow key={p} path={p} onMenu={savedMenu(p, group)} editing={padEdit === p} setEditing={(on) => setPadEdit(on ? p : null)} />
+  );
+
+  // Notepad / Saved rows dropped on the Files tree: move into the folder under the pointer.
+  const dropEl = useRef<HTMLElement | null>(null);
+  const markDrop = (el: HTMLElement | null) => {
+    if (dropEl.current === el) return;
+    dropEl.current?.classList.remove("an-drop-target");
+    el?.classList.add("an-drop-target");
+    dropEl.current = el;
+  };
+  const dropTarget = (e: React.DragEvent): { dir: string; el: HTMLElement } => {
+    const row = (e.target as HTMLElement).closest?.("[data-path]") as HTMLElement | null;
+    if (!row) return { dir: wsDir, el: e.currentTarget as HTMLElement };
+    const path = row.dataset.path!;
+    return { dir: row.dataset.kind === "dir" ? path : folderOf(path) || wsDir, el: row };
+  };
+  const isNoteDrag = (e: React.DragEvent) => e.dataTransfer.types.includes(NOTE_DRAG);
 
   const iconBtn = "w-6 h-6 shrink-0 rounded flex items-center justify-center text-muted hover:text-fg hover:bg-hover";
 
@@ -448,6 +573,35 @@ export function Sidebar() {
               className="min-h-0 shrink"
               style={{ height: data.length ? rows * 24 + 6 : undefined }}
               onContextMenu={(e) => openMenu(e, null)}
+              onDragEnter={(e) => {
+                if (!isNoteDrag(e)) return;
+                e.preventDefault();
+                e.stopPropagation(); // keep react-arborist's drag backend from refusing a drag it doesn't know
+              }}
+              onDragOver={(e) => {
+                if (!isNoteDrag(e)) return;
+                e.preventDefault();
+                e.stopPropagation();
+                e.dataTransfer.dropEffect = "move";
+                markDrop(dropTarget(e).el);
+              }}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) markDrop(null);
+              }}
+              onDrop={(e) => {
+                if (!isNoteDrag(e)) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const path = e.dataTransfer.getData(NOTE_DRAG);
+                const { dir } = dropTarget(e);
+                markDrop(null);
+                if (!path || folderOf(path) === dir) return;
+                void actions()
+                  .move([path], dir)
+                  .then(() => {
+                    if (dir !== wsDir) treeRef.current?.open(dir);
+                  });
+              }}
               onKeyDown={(e) => {
                 const api = treeRef.current;
                 if (e.key === "Delete" && api && !api.isEditing && api.selectedIds.size) {
@@ -526,6 +680,28 @@ export function Sidebar() {
               <div className="px-3 py-1 text-xs text-muted">Ctrl+N creates an untitled note here</div>
             ) : (
               notepad.map((p) => <NotepadRow key={p} path={p} onMenu={padMenu(p)} editing={padEdit === p} setEditing={(on) => setPadEdit(on ? p : null)} />)
+            )}
+          </div>
+        </Section>
+
+        <Section id="saved" title="Saved" minH="min-h-[56px]">
+          <div className="min-h-0 overflow-y-auto">
+            {savedSites.length === 0 && savedLoose.length === 0 ? (
+              <div className="px-3 py-1 text-xs text-muted">Pages saved with the AbsoluteNote Chrome clipper appear here</div>
+            ) : (
+              <>
+                {savedSites.map((g) => (
+                  <SavedGroup
+                    key={g.path}
+                    node={g}
+                    rowFor={savedRow(g.path)}
+                    onMenu={savedMenu(g.path, g.path)}
+                    editing={padEdit === g.path}
+                    setEditing={(on) => setPadEdit(on ? g.path : null)}
+                  />
+                ))}
+                {savedLoose.map((n) => savedRow(null)(n.path))}
+              </>
             )}
           </div>
         </Section>

@@ -37,6 +37,15 @@ export const IconChecklist = () => (
   </Svg>
 );
 
+export const IconDiagram = () => (
+  <Svg>
+    <rect x="3" y="3" width="7" height="5" rx="1" />
+    <rect x="14" y="16" width="7" height="5" rx="1" />
+    <circle cx="17.5" cy="6" r="3" />
+    <path d="M6.5 8v5.5a2 2 0 0 0 2 2H14M10 5.5h4.5" />
+  </Svg>
+);
+
 export const IconTable = () => (
   <Svg>
     <rect x="3" y="3" width="18" height="18" rx="2" />

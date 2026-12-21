@@ -15,7 +15,10 @@ pub struct WatcherState(Mutex<Option<RecommendedWatcher>>);
 
 fn to_rel(root: &Path, p: &Path) -> Option<String> {
     let rel = p.strip_prefix(root).ok()?;
-    let parts: Vec<String> = rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+    let parts: Vec<String> = rel
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect();
     // Ignore dotfolders/dotfiles anywhere in the path (.obsidian, .trash, our .tmp files).
     if parts.is_empty() || parts.iter().any(|s| s.starts_with('.')) {
         return None;
@@ -27,7 +30,9 @@ fn to_rel(root: &Path, p: &Path) -> Option<String> {
 pub fn start(app: &AppHandle, state: &WatcherState, root: PathBuf) -> Result<(), String> {
     let (tx, rx) = channel::<notify::Result<notify::Event>>();
     let mut watcher = notify::recommended_watcher(tx).map_err(|e| e.to_string())?;
-    watcher.watch(&root, RecursiveMode::Recursive).map_err(|e| e.to_string())?;
+    watcher
+        .watch(&root, RecursiveMode::Recursive)
+        .map_err(|e| e.to_string())?;
     *state.0.lock().unwrap() = Some(watcher);
 
     let app = app.clone();
@@ -48,7 +53,10 @@ pub fn start(app: &AppHandle, state: &WatcherState, root: PathBuf) -> Result<(),
                 match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
                     Ok(ev) => collect(&mut set, ev),
                     Err(RecvTimeoutError::Timeout) => break,
-                    Err(RecvTimeoutError::Disconnected) => { closed = true; break; }
+                    Err(RecvTimeoutError::Disconnected) => {
+                        closed = true;
+                        break;
+                    }
                 }
             }
             if !set.is_empty() {
@@ -60,7 +68,9 @@ pub fn start(app: &AppHandle, state: &WatcherState, root: PathBuf) -> Result<(),
                 }
                 let _ = app.emit("vault-changed", paths);
             }
-            if closed { break; }
+            if closed {
+                break;
+            }
         }
     });
     Ok(())
