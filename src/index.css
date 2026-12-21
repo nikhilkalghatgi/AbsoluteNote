@@ -1,0 +1,185 @@
+@import "tailwindcss";
+@import "./styles/theme.css";
+
+/* Map theme variables to Tailwind utilities (bg-sidebar, text-muted, border-line, ...). */
+@theme inline {
+  --color-app: var(--bg-app);
+  --color-sidebar: var(--bg-sidebar);
+  --color-toolbar: var(--bg-toolbar);
+  --color-hover: var(--bg-hover);
+  --color-selected: var(--bg-selected);
+  --color-line: var(--border);
+  --color-fg: var(--text);
+  --color-muted: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-danger: var(--danger);
+  --font-ui: var(--font-ui);
+  --font-note: var(--font-note);
+  --font-mono: var(--font-mono);
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--bg-app);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: 13px;
+  user-select: none;
+}
+
+/* Note editor (light only; colours via theme variables). */
+.note-prose .ProseMirror {
+  max-width: var(--note-max-width);
+  margin: 0 var(--note-mr, auto) 0 var(--note-ml, auto);
+  padding: 1.5rem var(--note-pr, 2rem) 6rem max(12px, var(--note-pl, 2rem));
+  min-height: calc(100vh - 6rem);
+  outline: none;
+  font-family: var(--font-note);
+  font-size: var(--note-font-size, 15px);
+  line-height: var(--note-line-height, 1.4);
+  user-select: text;
+  cursor: text;
+}
+.note-prose .ProseMirror > * + * { margin-top: 0.45em; }
+.note-prose h1 { font-size: 1.8em; font-weight: 700; line-height: 1.25; }
+.note-prose h2 { font-size: 1.45em; font-weight: 650; line-height: 1.3; }
+.note-prose h3 { font-size: 1.2em; font-weight: 600; line-height: 1.35; }
+.note-prose h4, .note-prose h5, .note-prose h6 { font-weight: 600; }
+.note-prose ul, .note-prose ol { padding-left: 1.6em; }
+.note-prose ul { list-style: disc; }
+.note-prose ol { list-style: decimal; }
+.note-prose li > p { margin: 0; }
+.note-prose li + li { margin-top: 0.2em; }
+.note-prose blockquote { border-left: 3px solid var(--border); padding-left: 1em; color: var(--text-muted); }
+.note-prose hr { border: 0; border-top: 1px solid var(--border); margin: 1.2em 0; }
+.note-prose a { color: var(--accent); text-decoration: underline; }
+.note-prose code { font-family: var(--font-mono); font-size: 0.9em; background: var(--bg-hover); padding: 0.1em 0.3em; border-radius: 3px; }
+.note-prose pre { font-family: var(--font-mono); font-size: 0.9em; background: var(--bg-sidebar); border: 1px solid var(--border); padding: 0.75em 1em; border-radius: 6px; overflow-x: auto; }
+.note-prose pre code { background: none; padding: 0; }
+
+/* Raw passthrough: syntax preserved verbatim until a later phase supports it. */
+.note-prose pre.raw-md {
+  background: var(--bg-app);
+  border: 1px dashed var(--border);
+  color: var(--text-muted);
+  white-space: pre-wrap;
+}
+.note-prose .raw-inline {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  color: var(--text-muted);
+  background: var(--bg-hover);
+  padding: 0.05em 0.35em;
+  border-radius: 3px;
+}
+.note-prose .raw-inline.ProseMirror-selectednode { outline: 2px solid var(--accent); }
+
+/* Phase 4: marks, checklists, code highlighting */
+.note-prose mark { background: var(--mark-bg); color: inherit; padding: 0 0.1em; border-radius: 2px; }
+.note-prose ul[data-type="taskList"] { list-style: none; padding-left: 0.2em; }
+.note-prose ul[data-type="taskList"] ul[data-type="taskList"] { padding-left: 1.4em; }
+/* Notepad notes: top-level checklist flush with the text edge */
+.notepad-note .ProseMirror > ul[data-type="taskList"] { padding-left: 0; }
+.note-prose li[data-checked] { display: flex; align-items: baseline; gap: 0.5em; }
+.note-prose li[data-checked] > label { flex: none; user-select: none; }
+.note-prose li[data-checked] > label input { width: 0.95em; height: 0.95em; margin: 0; vertical-align: baseline; position: relative; top: 0.12em; accent-color: var(--accent); cursor: pointer; }
+.note-prose li[data-checked] > div { flex: 1; min-width: 0; }
+.note-prose li[data-checked="true"] > div { color: var(--text-muted); text-decoration: line-through; }
+.note-prose .hljs-keyword, .note-prose .hljs-selector-tag, .note-prose .hljs-built_in { color: var(--code-keyword); }
+.note-prose .hljs-string, .note-prose .hljs-regexp, .note-prose .hljs-attr { color: var(--code-string); }
+.note-prose .hljs-comment, .note-prose .hljs-quote { color: var(--code-comment); font-style: italic; }
+.note-prose .hljs-number, .note-prose .hljs-literal, .note-prose .hljs-variable { color: var(--code-number); }
+.note-prose .hljs-title, .note-prose .hljs-section, .note-prose .hljs-function { color: var(--code-title); }
+.note-prose .hljs-type, .note-prose .hljs-params, .note-prose .hljs-class { color: var(--code-type); }
+.note-prose .hljs-meta, .note-prose .hljs-symbol { color: var(--code-meta); }
+
+/* Placeholder */
+.note-prose .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--text-muted);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+/* Phase 5: tables, images */
+.note-prose table { border-collapse: collapse; margin: 0.8em 0; table-layout: auto; }
+.note-prose th, .note-prose td { border: 1px solid var(--border); padding: 0.3em 0.6em; vertical-align: top; min-width: 3em; }
+.note-prose th { background: var(--table-header-bg); font-weight: 600; text-align: left; }
+.note-prose td > p, .note-prose th > p { margin: 0; }
+.note-prose .selectedCell { background: var(--cell-selected); }
+.note-prose .tableWrapper { overflow-x: auto; }
+.note-prose img.note-img { display: inline-block; max-width: 100%; height: auto; border-radius: 4px; vertical-align: bottom; }
+.note-prose img.note-img:not([src]) { min-width: 8em; min-height: 2em; border: 1px dashed var(--border); }
+.note-prose img.note-img.ProseMirror-selectednode { outline: 2px solid var(--accent); }
+
+/* Phase 8: wiki-links (Ctrl+click opens; faded = note doesn't exist yet) */
+.note-prose a.wikilink { color: var(--accent); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); cursor: text; }
+.note-prose a.wikilink:hover { border-bottom-color: var(--accent); }
+.note-prose a.wikilink.is-missing { color: color-mix(in srgb, var(--accent) 55%, var(--text-muted)); border-bottom-style: dashed; }
+.note-prose a.wikilink.ProseMirror-selectednode { outline: 2px solid var(--accent); border-radius: 2px; }
+body.ctrl-down .note-prose a.wikilink { cursor: pointer; }
+
+/* Tab strip: no scrollbar (wheel / drag still scroll) */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Gutter stripe on the whole editor pane (under the tabs, behind the formatting bar, down to the bottom),
+   so there is no white gap above the first line. The numbers themselves live in .ProseMirror. */
+.gutter-pane {
+  background: linear-gradient(to right, var(--gutter-bg) 0, var(--gutter-bg) var(--gutter-w, 19px), var(--gutter-line) var(--gutter-w, 19px), var(--gutter-line) calc(var(--gutter-w, 19px) + 1px), transparent calc(var(--gutter-w, 19px) + 1px));
+}
+
+/* Line numbers: one per paragraph / heading / code block (CSS counters, nothing is saved to the note).
+   Narrow gutter pinned to the pane's left edge; the caret's line is highlighted. */
+.note-prose.show-lines .ProseMirror {
+  counter-reset: ln;
+  position: relative;
+  max-width: none;
+  margin: 0;
+  /* --gutter-w is set by the editor from the line count (2 digits minimum) */
+  padding-left: calc(var(--gutter-w, 19px) + var(--note-pl-lines, 12px));
+  padding-right: var(--note-pr-custom, max(2rem, calc(100% - var(--note-max-width) - var(--gutter-w, 19px) - 12px)));
+}
+.note-prose.show-lines .ProseMirror :is(p, h1, h2, h3, h4, h5, h6, pre):not(:is(td, th) *, .is-editor-empty) {
+  counter-increment: ln;
+}
+.note-prose.show-lines .ProseMirror :is(p, h1, h2, h3, h4, h5, h6, pre):not(:is(td, th) *, .is-editor-empty)::before {
+  content: counter(ln);
+  position: absolute;
+  left: 0;
+  width: var(--gutter-w, 19px);
+  padding-right: 3px;
+  box-sizing: border-box;
+  text-align: right;
+  color: var(--gutter-text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 400;
+  font-style: normal;
+  letter-spacing: 0;
+  line-height: calc(var(--note-font-size, 15px) * var(--note-line-height, 1.4));
+  user-select: none;
+  pointer-events: none;
+}
+.note-prose.show-lines .ProseMirror :is(h1, h2, h3, h4, h5, h6)::before { line-height: inherit; }
+.note-prose.show-lines .ProseMirror .ln-current::before {
+  color: var(--accent);
+  font-weight: 600;
+  background: var(--gutter-current);
+}
+
+@media print {
+  .no-print { display: none !important; }
+  html, body, #root { height: auto !important; overflow: visible !important; }
+  .print-flow, .print-flow * { overflow: visible !important; height: auto !important; min-height: 0 !important; }
+  .note-prose .ProseMirror { max-width: none; padding: 0; }
+}
+
+/* Find / replace */
+.note-prose .find-hit { background: var(--find-hit); border-radius: 2px; }
+.note-prose .find-hit-current { background: var(--find-current); outline: 1px solid var(--find-current-ring); }

@@ -1,0 +1,39 @@
+/* Light theme only. All colours go through these variables so dark mode can be added later. */
+:root {
+  --bg-app: #ffffff;
+  --bg-sidebar: #f7f7f8;
+  --bg-toolbar: #fafafa;
+  --bg-hover: #ebebee;
+  --bg-selected: #dfe6f5;
+  --bg-tree-trail: #edf1f8; /* tree rows above the open note */
+  --border: #e3e3e6;
+  --text: #1f2328;
+  --text-muted: #6b7079;
+  --accent: #3b6fd8;
+  --accent-hover: #2f5cb8;
+  --danger: #c43c3c;
+  --gutter-bg: #f6f7f9;
+  --gutter-line: #e6e8ec;
+  --gutter-text: #a3a9b3;
+  --gutter-current: #e8eefb;
+  --find-hit: rgba(255, 213, 79, 0.45);
+  --find-current: #ffb547;
+  --find-current-ring: #e08e0b;
+  --mark-bg: #fff3a3;
+  --table-header-bg: #f3f4f6;
+  --cell-selected: rgba(59, 111, 216, 0.15);
+
+  /* Code syntax (light, GitHub-like) */
+  --code-keyword: #cf222e;
+  --code-string: #0a3069;
+  --code-comment: #6e7781;
+  --code-number: #0550ae;
+  --code-title: #8250df;
+  --code-type: #953800;
+  --code-meta: #116329;
+
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --note-max-width: 1200px; /* overridden at runtime from the session (toolbar width menu) */
+  --font-note: "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Code", Consolas, monospace;
+}
